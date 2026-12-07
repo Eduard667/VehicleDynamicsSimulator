@@ -1,6 +1,7 @@
-# Vehicle Dynamics Simulator: driveable six-DOF car with wheel spin, slip and a course
+# Vehicle Dynamics Simulator - 14 Degrees of Freedom
+ Eduard Stefan
 
-A car with a rigid chassis (six degrees of freedom), four suspension corners, a wheel on each corner that spins and moves vertically, and a tyre model with slip ratio and slip angle. You drive it with the keyboard over a course with corners, bumps, potholes, a rippled section and a hill. Six cameras let you see it from the chase position, either side, above, from the cabin, or on a free orbit.
+A car with a rigid chassis (6 degrees of freedom), four suspension corners, a wheel on each corner that spins and moves vertically, and a tyre model with slip ratio and slip angle. You drive it with the keyboard over a course with corners, bumps, potholes, a rippled section and a hill. Six cameras let you see it from the chase position, either side, above, from the cabin, or on a free orbit.
 
 ## Current Vehicle Model
 
