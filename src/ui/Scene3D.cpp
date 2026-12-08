@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <vector>
 
 #include "vehicle/Road.h"
@@ -42,6 +43,11 @@ namespace ui
             std::vector<Vec3> corners;
             ImU32 colour = 0;
         };
+
+        void addFace(std::vector<Face> &faces, std::initializer_list<Vec3> corners, ImU32 colour)
+        {
+            faces.push_back(Face{std::vector<Vec3>(corners), colour});
+        }
 
         struct ProjectedFace
         {
@@ -86,21 +92,21 @@ namespace ui
             Camera cam;
             if (mode == CameraMode::Chase)
             {
-                cam = lookAt(s.position - 11.0 * heading + Vec3{0.0, 0.0, 4.2}, s.position + Vec3{0.0, 0.0, 0.7} + 8.0 * heading,
+                cam = lookAt(s.position - 5.5 * heading + Vec3{0.0, 0.0, 1.6}, s.position + Vec3{0.0, 0.0, 0.7} + 8.0 * heading,
                              up, origin, size, 0.95);
             }
             else if (mode == CameraMode::SideLeft)
             {
-                cam = lookAt(s.position + 9.0 * left + Vec3{0.0, 0.0, 1.4}, s.position + Vec3{0.0, 0.0, 0.4}, up, origin, size, 0.95);
+                cam = lookAt(s.position + 7.0 * left + Vec3{0.0, 0.0, 1.4}, s.position + Vec3{0.0, 0.0, 0.4}, up, origin, size, 0.95);
             }
             else if (mode == CameraMode::SideRight)
             {
-                cam = lookAt(s.position - 9.0 * left + Vec3{0.0, 0.0, 1.4}, s.position + Vec3{0.0, 0.0, 0.4}, up, origin, size, 0.95);
+                cam = lookAt(s.position - 7.0 * left + Vec3{0.0, 0.0, 1.4}, s.position + Vec3{0.0, 0.0, 0.4}, up, origin, size, 0.95);
             }
             else if (mode == CameraMode::TopDown)
             {
                 // Looking straight down, with the car's heading pointing up the screen.
-                cam = lookAt(s.position + Vec3{0.0, 0.0, 34.0}, s.position, heading, origin, size, 0.95);
+                cam = lookAt(s.position + Vec3{0.0, 0.0, 5.0}, s.position, heading, origin, size, 0.95);
             }
             else if (mode == CameraMode::Cabin)
             {
@@ -183,10 +189,10 @@ namespace ui
         // Scales an RGB colour by a brightness factor.
         ImU32 shade(int red, int green, int blue, double brightness, int alpha = 255)
         {
-            const double b = std::clamp(brightness, 0.0, 1.5);
-            const int r = std::clamp(static_cast<int>(red * b), 0, 255);
-            const int g = std::clamp(static_cast<int>(green * b), 0, 255);
-            const int bl = std::clamp(static_cast<int>(blue * b), 0, 255);
+            const double b = std::max(0.0, std::min(brightness, 1.5));
+            const int r = std::max(0, std::min(static_cast<int>(red * b), 255));
+            const int g = std::max(0, std::min(static_cast<int>(green * b), 255));
+            const int bl = std::max(0, std::min(static_cast<int>(blue * b), 255));
             return IM_COL32(r, g, bl, alpha);
         }
 
@@ -200,9 +206,7 @@ namespace ui
             return 0.45 + 0.55 * std::max(0.0, vehicle::dot(normalWorld, lightDirection()));
         }
 
-        // ---------------------------------------------------------------------------------------------
         // Ground and road.
-        // ---------------------------------------------------------------------------------------------
 
         // Ground tiles around the car, except those over the track (the road is drawn there instead).
         void addGroundFaces(std::vector<Face> &faces, const VehicleModel &car)
@@ -227,16 +231,19 @@ namespace ui
                     {
                         continue;
                     }
-                    Face face;
-                    face.corners = {Vec3{x, y, 0.0}, Vec3{x + kTileSize, y, 0.0}, Vec3{x + kTileSize, y + kTileSize, 0.0}, Vec3{x, y + kTileSize, 0.0}};
                     const bool even = ((column + row) % 2) == 0;
                     double tone = 0.92;
                     if (even)
                     {
                         tone = 1.0;
                     }
-                    face.colour = shade(88, 140, 78, tone);
-                    faces.push_back(face);
+                    addFace(faces, {
+                                       Vec3{x, y, 0.0},
+                                       Vec3{x + kTileSize, y, 0.0},
+                                       Vec3{x + kTileSize, y + kTileSize, 0.0},
+                                       Vec3{x, y + kTileSize, 0.0},
+                                   },
+                            shade(88, 140, 78, tone));
                 }
             }
         }
@@ -252,6 +259,16 @@ namespace ui
                 return points.size() - 1;
             }
             return static_cast<std::size_t>(it - points.begin());
+        }
+
+        Vec3 roadPointAt(const vehicle::Road &road, const vehicle::TrackPoint &point, double lateral, double heightOffset = 0.0)
+        {
+            const Vec3 normal{-std::sin(point.heading), std::cos(point.heading), 0.0};
+            return Vec3{
+                point.x + lateral * normal.x,
+                point.y + lateral * normal.y,
+                road.heightAt(point.s, lateral) + heightOffset,
+            };
         }
 
         // The road surface, in strips across the track, following the centreline from behind the car to ahead of it.
@@ -275,30 +292,19 @@ namespace ui
                 {
                     continue;
                 }
-                const Vec3 n0{-std::sin(p0.heading), std::cos(p0.heading), 0.0};
-                const Vec3 n1{-std::sin(p1.heading), std::cos(p1.heading), 0.0};
-                const Vec3 c0{p0.x, p0.y, 0.0};
-                const Vec3 c1{p1.x, p1.y, 0.0};
                 const double slope = (road.heightAt(p1.s, 0.0) - road.heightAt(p0.s, 0.0)) / ds;
 
                 for (int band = 0; band < 3; ++band)
                 {
                     const double l0 = bands[band];
                     const double l1 = bands[band + 1];
-                    Face face;
-                    face.corners = {
-                        c0 + l0 * n0,
-                        c0 + l1 * n0,
-                        c1 + l1 * n1,
-                        c1 + l0 * n1,
-                    };
-                    // Heights come from the road surface at each corner.
-                    face.corners[0].z = road.heightAt(p0.s, l0);
-                    face.corners[1].z = road.heightAt(p0.s, l1);
-                    face.corners[2].z = road.heightAt(p1.s, l1);
-                    face.corners[3].z = road.heightAt(p1.s, l0);
-                    face.colour = shade(66, 68, 74, 1.0 + 0.8 * slope + 1.5 * face.corners[0].z);
-                    faces.push_back(face);
+                    addFace(faces, {
+                                       roadPointAt(road, p0, l0),
+                                       roadPointAt(road, p0, l1),
+                                       roadPointAt(road, p1, l1),
+                                       roadPointAt(road, p1, l0),
+                                   },
+                            shade(66, 68, 74, 1.0 + 0.8 * slope + 1.5 * road.heightAt(p0.s, l0)));
                 }
 
                 // White edge lines just inside each edge of the road, raised slightly above the surface.
@@ -311,27 +317,25 @@ namespace ui
                         outer = -halfWidth;
                         inner = -halfWidth + 0.25;
                     }
-                    Face edge;
-                    edge.corners = {c0 + outer * n0, c0 + inner * n0, c1 + inner * n1, c1 + outer * n1};
-                    edge.corners[0].z = road.heightAt(p0.s, outer) + 0.004;
-                    edge.corners[1].z = road.heightAt(p0.s, inner) + 0.004;
-                    edge.corners[2].z = road.heightAt(p1.s, inner) + 0.004;
-                    edge.corners[3].z = road.heightAt(p1.s, outer) + 0.004;
-                    edge.colour = shade(235, 235, 225, 1.0);
-                    faces.push_back(edge);
+                    addFace(faces, {
+                                       roadPointAt(road, p0, outer, 0.004),
+                                       roadPointAt(road, p0, inner, 0.004),
+                                       roadPointAt(road, p1, inner, 0.004),
+                                       roadPointAt(road, p1, outer, 0.004),
+                                   },
+                            shade(235, 235, 225, 1.0));
                 }
 
                 // Dashed centre line: every other 3 m.
                 if (static_cast<int>(std::floor(p0.s / 3.0)) % 2 == 0)
                 {
-                    Face dash;
-                    dash.corners = {c0 + (-0.12) * n0, c0 + 0.12 * n0, c1 + 0.12 * n1, c1 + (-0.12) * n1};
-                    dash.corners[0].z = road.heightAt(p0.s, -0.12) + 0.006;
-                    dash.corners[1].z = road.heightAt(p0.s, 0.12) + 0.006;
-                    dash.corners[2].z = road.heightAt(p1.s, 0.12) + 0.006;
-                    dash.corners[3].z = road.heightAt(p1.s, -0.12) + 0.006;
-                    dash.colour = shade(240, 240, 232, 1.0);
-                    faces.push_back(dash);
+                    addFace(faces, {
+                                       roadPointAt(road, p0, -0.12, 0.006),
+                                       roadPointAt(road, p0, 0.12, 0.006),
+                                       roadPointAt(road, p1, 0.12, 0.006),
+                                       roadPointAt(road, p1, -0.12, 0.006),
+                                   },
+                            shade(240, 240, 232, 1.0));
                 }
             }
         }
@@ -340,16 +344,6 @@ namespace ui
         // Car.
         // ---------------------------------------------------------------------------------------------
 
-        // Picks the high or low end of a box along one axis, for enumerating the box corners.
-        double pickCoordinate(bool useHigh, double low, double high)
-        {
-            if (useHigh)
-            {
-                return high;
-            }
-            return low;
-        }
-
         // A box in body coordinates, drawn with its faces shaded by their world normals.
         void addBox(std::vector<Face> &faces, const Mat3 &r, const Vec3 &centre, const Vec3 &low, const Vec3 &high,
                     int red, int green, int blue)
@@ -357,9 +351,19 @@ namespace ui
             Vec3 corners[8];
             for (int i = 0; i < 8; ++i)
             {
-                const Vec3 local{pickCoordinate((i & 1) != 0, low.x, high.x),
-                                 pickCoordinate((i & 2) != 0, low.y, high.y),
-                                 pickCoordinate((i & 4) != 0, low.z, high.z)};
+                Vec3 local = low;
+                if ((i & 1) != 0)
+                {
+                    local.x = high.x;
+                }
+                if ((i & 2) != 0)
+                {
+                    local.y = high.y;
+                }
+                if ((i & 4) != 0)
+                {
+                    local.z = high.z;
+                }
                 corners[i] = centre + vehicle::rotate(r, local);
             }
 
@@ -487,112 +491,262 @@ namespace ui
             drawList->AddLine(ImVec2(top.x + 9.0f, top.y), ImVec2(bottom.x + 9.0f, bottom.y), damperColour, 3.0f);
         }
 
-        // A sculpted body, built from a side profile (x forward, z up, in body coordinates) extruded across the car.
-        // The glass sections of the cabin are a separate colour, and the lights are small quads on the nose and tail.
+        // A roadster body with wheel arches, an open cockpit, a framed windscreen, and the NA's pop-up headlamp lids.
         void addSculptedBody(std::vector<Face> &faces, const VehicleModel &car, const Mat3 &r)
         {
             const Vec3 cg = car.state().position;
-            const double halfWidth = 0.80;
+            const double sideY = 0.78;
             const bool braking = car.telemetry().braking;
 
-            struct Point2
+            struct BodyPoint
             {
                 double x;
                 double z;
-                bool glass; // whether the segment from this point to the next is glass
             };
-            // The outline runs from the tail, over the roof, to the nose (the top), then back along the underside.
-            const Point2 top[] = {
-                {-1.25, -0.20, false},
-                {-1.15, -0.02, false},
-                {-0.95, 0.05, false},
-                {-0.60, 0.27, true},
-                {-0.40, 0.72, true},
-                {0.05, 0.72, true},
-                {0.35, 0.40, true},
-                {0.80, 0.33, false},
-                {1.05, 0.18, false},
-                {1.30, 0.02, false},
-                {1.40, -0.10, false},
+            const BodyPoint profile[] = {
+                {-1.45, -0.06},
+                {-1.28, 0.06},
+                {-1.05, 0.14},
+                {-0.52, 0.17},
+                {-0.18, 0.17},
+                {0.40, 0.27},
+                {0.68, 0.26},
+                {1.12, 0.19},
+                {1.40, 0.06},
+                {1.48, -0.08},
             };
-            const int topCount = static_cast<int>(sizeof(top) / sizeof(top[0]));
+            const int profileCount = static_cast<int>(sizeof(profile) / sizeof(profile[0]));
 
             auto body = [&](double x, double y, double z)
             {
                 return cg + vehicle::rotate(r, Vec3{x, y, z});
             };
 
-            // Side panels, one each side, with the underside closing the outline.
+            auto topHeightAt = [&](double x)
+            {
+                for (int i = 0; i + 1 < profileCount; ++i)
+                {
+                    if (x <= profile[i + 1].x)
+                    {
+                        const double fraction = (x - profile[i].x) / (profile[i + 1].x - profile[i].x);
+                        return profile[i].z + fraction * (profile[i + 1].z - profile[i].z);
+                    }
+                }
+                return profile[profileCount - 1].z;
+            };
+
+            auto wheelCentreInBody = [&](int corner)
+            {
+                const vehicle::CornerTelemetry &wheel = car.telemetry().corners[corner];
+                const Vec3 worldCentre{wheel.attachment.x, wheel.attachment.y, wheel.wheelHeight};
+                return vehicle::rotateTransposed(r, worldCentre - cg);
+            };
+
+            // Build each side from narrow convex panels, leaving a curved opening above every tyre.
             for (int side = -1; side <= 1; side += 2)
             {
-                Face panel;
-                for (int i = 0; i < topCount; ++i)
+                int frontCorner = 1;
+                int rearCorner = 3;
+                if (side > 0)
                 {
-                    panel.corners.push_back(body(top[i].x, side * halfWidth, top[i].z));
+                    frontCorner = 0;
+                    rearCorner = 2;
                 }
-                panel.corners.push_back(body(1.40, side * halfWidth, -0.30));
-                panel.corners.push_back(body(-1.25, side * halfWidth, -0.30));
-                panel.colour = shade(190, 30, 36, faceBrightness(vehicle::rotate(r, Vec3{0.0, static_cast<double>(side), 0.0})));
-                faces.push_back(panel);
+                const Vec3 frontWheel = wheelCentreInBody(frontCorner);
+                const Vec3 rearWheel = wheelCentreInBody(rearCorner);
+                const double archRadius = kWheelRadius + 0.055;
+                constexpr int kSideSegments = 64;
+
+                auto lowerEdgeAt = [&](double x)
+                {
+                    double lower = -0.22;
+                    for (const Vec3 &wheel : {frontWheel, rearWheel})
+                    {
+                        const double dx = x - wheel.x;
+                        if (std::fabs(dx) < archRadius)
+                        {
+                            const double arch = wheel.z + std::sqrt(archRadius * archRadius - dx * dx);
+                            lower = std::max(lower, arch);
+                        }
+                    }
+                    return lower;
+                };
+
+                for (int segment = 0; segment < kSideSegments; ++segment)
+                {
+                    const double x0 = profile[0].x + (profile[profileCount - 1].x - profile[0].x) *
+                                                         segment / kSideSegments;
+                    const double x1 = profile[0].x + (profile[profileCount - 1].x - profile[0].x) *
+                                                         (segment + 1) / kSideSegments;
+                    addFace(faces, {
+                                       body(x0, side * sideY, lowerEdgeAt(x0)),
+                                       body(x1, side * sideY, lowerEdgeAt(x1)),
+                                       body(x1, side * sideY, topHeightAt(x1)),
+                                       body(x0, side * sideY, topHeightAt(x0)),
+                                   },
+                            shade(190, 28, 38, faceBrightness(vehicle::rotate(r, Vec3{0.0, static_cast<double>(side), 0.0}))));
+                }
             }
 
-            // Roof and bonnet: a strip across the width for each segment of the top outline.
-            for (int i = 0; i + 1 < topCount; ++i)
+            struct TopStation
             {
-                Face strip;
-                strip.corners = {body(top[i].x, -halfWidth, top[i].z), body(top[i].x, halfWidth, top[i].z),
-                                 body(top[i + 1].x, halfWidth, top[i + 1].z), body(top[i + 1].x, -halfWidth, top[i + 1].z)};
-                const Vec3 along{top[i + 1].x - top[i].x, 0.0, top[i + 1].z - top[i].z};
-                const Vec3 normal = vehicle::rotate(r, Vec3{-along.z, 0.0, along.x});
-                if (top[i].glass)
+                double x;
+                double z;
+                double halfWidth;
+            };
+            auto addTopSection = [&](const TopStation *stations, int count)
+            {
+                for (int i = 0; i + 1 < count; ++i)
                 {
-                    strip.colour = shade(40, 70, 95, faceBrightness(normal));
+                    addFace(faces, {
+                                       body(stations[i].x, -stations[i].halfWidth, stations[i].z),
+                                       body(stations[i].x, stations[i].halfWidth, stations[i].z),
+                                       body(stations[i + 1].x, stations[i + 1].halfWidth, stations[i + 1].z),
+                                       body(stations[i + 1].x, -stations[i + 1].halfWidth, stations[i + 1].z),
+                                   },
+                            shade(190, 28, 38, 1.05));
                 }
-                else
-                {
-                    strip.colour = shade(200, 40, 40, faceBrightness(normal));
-                }
-                faces.push_back(strip);
-            }
+            };
 
-            // Nose: dark grille, with headlights (pop-up lamps in the 1993 car, drawn as lit panels).
-            Face nose;
-            nose.corners = {body(1.40, -halfWidth, -0.30), body(1.40, halfWidth, -0.30), body(1.40, halfWidth, -0.10), body(1.40, -halfWidth, -0.10)};
-            nose.colour = shade(30, 30, 34, faceBrightness(vehicle::rotate(r, Vec3{1.0, 0.0, 0.0})));
-            faces.push_back(nose);
+            // Low trunk and long bonnet; the space between them remains open for the cockpit.
+            const TopStation trunk[] = {
+                {-1.38, -0.02, 0.65},
+                {-1.15, 0.10, 0.74},
+                {-0.52, 0.15, 0.75},
+            };
+            const TopStation bonnet[] = {
+                {0.40, 0.27, 0.69},
+                {0.68, 0.26, 0.75},
+                {1.12, 0.19, 0.72},
+                {1.40, 0.06, 0.63},
+            };
+            addTopSection(trunk, static_cast<int>(sizeof(trunk) / sizeof(trunk[0])));
+            addTopSection(bonnet, static_cast<int>(sizeof(bonnet) / sizeof(bonnet[0])));
+
+            // Recessed two-seat cockpit, with simple seat cushions and seat backs.
+            addFace(faces, {
+                               body(-0.48, -0.48, 0.105),
+                               body(0.38, -0.48, 0.105),
+                               body(0.38, 0.48, 0.105),
+                               body(-0.48, 0.48, 0.105),
+                           },
+                    IM_COL32(24, 27, 32, 255));
             for (int side = -1; side <= 1; side += 2)
             {
-                Face lamp;
-                lamp.corners = {body(1.41, side * 0.50, 0.00), body(1.41, side * 0.72, 0.00), body(1.41, side * 0.72, 0.06), body(1.41, side * 0.50, 0.06)};
-                lamp.colour = IM_COL32(255, 244, 200, 255);
-                faces.push_back(lamp);
+                addBox(faces, r, body(0.02, side * 0.23, 0.18),
+                       Vec3{-0.19, -0.13, -0.045}, Vec3{0.16, 0.13, 0.045}, 42, 43, 48);
+                addBox(faces, r, body(-0.14, side * 0.23, 0.36),
+                       Vec3{-0.07, -0.14, -0.17}, Vec3{0.07, 0.14, 0.16}, 34, 36, 41);
             }
 
-            // Tail: rear panel with the tail lamps, brighter while the brakes are applied.
-            Face tail;
-            tail.corners = {body(-1.25, -halfWidth, -0.30), body(-1.25, halfWidth, -0.30), body(-1.25, halfWidth, -0.02), body(-1.25, -halfWidth, -0.02)};
-            tail.colour = shade(170, 26, 30, faceBrightness(vehicle::rotate(r, Vec3{-1.0, 0.0, 0.0})));
-            faces.push_back(tail);
-            ImU32 tailLamp = IM_COL32(150, 14, 18, 255);
+            // Tinted windscreen, black surround, and side mirrors. There is deliberately no roof.
+            addFace(faces, {
+                               body(0.44, -0.66, 0.29),
+                               body(0.44, 0.66, 0.29),
+                               body(0.10, 0.66, 0.84),
+                               body(0.10, -0.66, 0.84),
+                           },
+                    IM_COL32(74, 112, 137, 220));
+            addFace(faces, {
+                               body(0.04, -0.69, 0.84),
+                               body(0.04, 0.69, 0.84),
+                               body(0.10, 0.69, 0.86),
+                               body(0.10, -0.69, 0.86),
+                           },
+                    IM_COL32(30, 32, 36, 255));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                addFace(faces, {
+                                   body(0.44, side * 0.69, 0.27),
+                                   body(0.38, side * 0.69, 0.34),
+                                   body(0.10, side * 0.69, 0.84),
+                                   body(0.04, side * 0.69, 0.84),
+                               },
+                        IM_COL32(30, 32, 36, 255));
+
+                addBox(faces, r, body(0.39, side * 0.80, 0.32),
+                       Vec3{-0.07, -0.055, -0.035}, Vec3{0.07, 0.055, 0.035}, 38, 40, 44);
+
+                // Closed pop-up headlamp covers sit flush on the bonnet.
+                const double innerY = side * 0.40;
+                const double outerY = side * 0.64;
+                addFace(faces, {
+                                   body(0.91, innerY, topHeightAt(0.91) + 0.006),
+                                   body(1.16, innerY, topHeightAt(1.16) + 0.006),
+                                   body(1.16, outerY, topHeightAt(1.16) + 0.006),
+                                   body(0.91, outerY, topHeightAt(0.91) + 0.006),
+                               },
+                        IM_COL32(204, 43, 51, 255));
+
+                addFace(faces, {
+                                   body(0.93, side * 0.785, 0.035),
+                                   body(1.02, side * 0.785, 0.035),
+                                   body(1.02, side * 0.785, 0.085),
+                                   body(0.93, side * 0.785, 0.085),
+                               },
+                        IM_COL32(226, 151, 59, 255));
+
+                // Door handle and a fine door shut line on each side.
+                addFace(faces, {
+                                   body(-0.30, side * 0.785, 0.105),
+                                   body(-0.18, side * 0.785, 0.105),
+                                   body(-0.18, side * 0.785, 0.125),
+                                   body(-0.30, side * 0.785, 0.125),
+                               },
+                        IM_COL32(55, 57, 61, 255));
+
+                addFace(faces, {
+                                   body(-0.43, side * 0.784, -0.18),
+                                   body(-0.40, side * 0.784, 0.12),
+                                   body(-0.385, side * 0.784, 0.12),
+                                   body(-0.415, side * 0.784, -0.18),
+                               },
+                        IM_COL32(118, 24, 31, 255));
+            }
+
+            // Front bumper face and the low central grille.
+            addFace(faces, {
+                               body(1.48, -0.66, -0.18),
+                               body(1.48, 0.66, -0.18),
+                               body(1.48, 0.63, -0.055),
+                               body(1.48, -0.63, -0.055),
+                           },
+                    shade(180, 25, 34, 0.9));
+            addFace(faces, {
+                               body(1.49, -0.29, -0.16),
+                               body(1.49, 0.29, -0.16),
+                               body(1.49, 0.25, -0.075),
+                               body(1.49, -0.25, -0.075),
+                           },
+                    IM_COL32(25, 27, 30, 255));
+
+            // Rear fascia and rectangular lamps; the lenses brighten under braking.
+            addFace(faces, {
+                               body(-1.45, -0.64, -0.20),
+                               body(-1.45, 0.64, -0.20),
+                               body(-1.45, 0.64, 0.02),
+                               body(-1.45, -0.64, 0.02),
+                           },
+                    shade(170, 24, 32, faceBrightness(vehicle::rotate(r, Vec3{-1.0, 0.0, 0.0}))));
+            ImU32 tailLamp = IM_COL32(166, 25, 31, 255);
             if (braking)
             {
-                tailLamp = IM_COL32(255, 60, 50, 255);
+                tailLamp = IM_COL32(255, 55, 48, 255);
             }
             for (int side = -1; side <= 1; side += 2)
             {
-                Face lamp;
-                lamp.corners = {body(-1.26, side * 0.52, -0.18), body(-1.26, side * 0.78, -0.18), body(-1.26, side * 0.78, -0.08), body(-1.26, side * 0.52, -0.08)};
-                lamp.colour = tailLamp;
-                faces.push_back(lamp);
+                addFace(faces, {
+                                   body(-1.46, side * 0.47, -0.10),
+                                   body(-1.46, side * 0.71, -0.10),
+                                   body(-1.46, side * 0.71, -0.015),
+                                   body(-1.46, side * 0.47, -0.015),
+                               },
+                        tailLamp);
             }
         }
 
         void addCarFaces(std::vector<Face> &faces, const VehicleModel &car, const Mat3 &r)
         {
-            const vehicle::VehicleParams &p = car.params();
-            const Vec3 centreOfGravity = car.state().position;
-            (void)p;
-            (void)centreOfGravity;
             addSculptedBody(faces, car, r);
             for (int corner = 0; corner < 4; ++corner)
             {

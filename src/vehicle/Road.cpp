@@ -140,6 +140,75 @@ namespace vehicle
         return Road(pieces, features);
     }
 
+    Road Road::loopCircuit()
+    {
+        const std::vector<TrackPiece> halfCircuit = {
+            {70.0, 0.0, 0.0},  // opening straight
+            {0.0, 32.0, 70.0}, // sweeping left
+            {28.0, 0.0, 0.0},
+            {0.0, 22.0, -50.0}, // tighter right
+            {22.0, 0.0, 0.0},
+            {0.0, 28.0, 75.0}, // medium left
+            {32.0, 0.0, 0.0},
+            {0.0, 38.0, 85.0}, // long final bend
+        };
+
+        double halfLength = 0.0;
+        for (const TrackPiece &piece : halfCircuit)
+        {
+            if (piece.radius > 0.0)
+            {
+                halfLength += piece.radius * std::fabs(piece.angleDegrees) * kPi / 180.0;
+            }
+            else
+            {
+                halfLength += piece.length;
+            }
+        }
+
+        std::vector<TrackPiece> pieces = halfCircuit;
+        pieces.insert(pieces.end(), halfCircuit.begin(), halfCircuit.end());
+
+        std::vector<RoadFeature> features;
+        RoadFeature bump;
+        bump.kind = RoadFeature::Kind::Bump;
+        bump.length = 1.8;
+        bump.height = 0.065;
+        bump.lateralHalfWidth = 4.2;
+        for (double start : {36.0, 164.0})
+        {
+            bump.startS = start;
+            features.push_back(bump);
+            bump.startS = start + halfLength;
+            features.push_back(bump);
+        }
+
+        RoadFeature ripple;
+        ripple.kind = RoadFeature::Kind::Ripple;
+        ripple.startS = 115.0;
+        ripple.length = 10.0;
+        ripple.height = 0.025;
+        ripple.period = 1.8;
+        ripple.lateralCentre = -3.2;
+        ripple.lateralHalfWidth = 0.8;
+        features.push_back(ripple);
+        ripple.startS += halfLength;
+        features.push_back(ripple);
+
+        RoadFeature pothole;
+        pothole.kind = RoadFeature::Kind::Pothole;
+        pothole.startS = 224.0;
+        pothole.length = 1.2;
+        pothole.height = -0.035;
+        pothole.lateralCentre = 1.4;
+        pothole.lateralHalfWidth = 1.0;
+        features.push_back(pothole);
+        pothole.startS += halfLength;
+        features.push_back(pothole);
+
+        return Road(pieces, features);
+    }
+
     Road Road::flatStraight(double length)
     {
         return Road({TrackPiece{length, 0.0, 0.0}}, {});

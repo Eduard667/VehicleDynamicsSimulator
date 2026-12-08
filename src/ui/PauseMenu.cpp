@@ -69,8 +69,12 @@ bool drawPauseMenu(game::Game& game) {
 
     ImGui::PushItemWidth(-190.0f);
     int course = static_cast<int>(game.course());
-    const char* courses[game::kCourseCount] = {game::courseName(game::Course::Full), game::courseName(game::Course::BumpyStraight),
-                                               game::courseName(game::Course::FlatStraight)};
+    const char* courses[game::kCourseCount] = {
+        game::courseName(game::Course::Full),
+        game::courseName(game::Course::BumpyStraight),
+        game::courseName(game::Course::FlatStraight),
+        game::courseName(game::Course::LoopCircuit),
+    };
     if (ImGui::Combo("Course", &course, courses, game::kCourseCount)) {
         game.setCourse(static_cast<game::Course>(course));
     }

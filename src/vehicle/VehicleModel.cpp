@@ -28,7 +28,7 @@ namespace vehicle
         constexpr std::size_t kWheelSpinIndex = 20;     // four wheel spins
 
         // Speed floor for the slip ratio [m/s]. Without it, κ = (ωR − v)/v blows up when the car is stopped.
-        constexpr double kSlipSpeedFloor = 0.5;
+        constexpr double kSlipSpeedFloor = 1.0;
 
         void storeVec3(StateArray &y, std::size_t index, const Vec3 &v)
         {
@@ -125,14 +125,29 @@ namespace vehicle
             return r;
         }
 
+        double ackermannSteering(int corner, const VehicleParams &params, const DriverInput &input)
+        {
+            if(!isFrontCorner(corner))
+                return 0.0;
+
+            const double centreAngle = input.steer * params.maxSteerAngle; // imaginary wheel at centre of front axle, used os a reference for calculating the turn
+            const double wheelbase = params.distanceToFrontAxle + params.distanceToRearAxle;
+            const double turn = tan(centreAngle);
+
+            const double frontLeftAngle = atan((wheelbase * turn) / (wheelbase - params.halfTrack * turn));
+            const double frontRightAngle = atan((wheelbase * turn) / (wheelbase + params.halfTrack * turn));
+
+            if (corner == 0)
+            {
+                return frontLeftAngle;
+            }
+            return frontRightAngle;
+        }
+
         // Front wheels steer. The steer input is in [−1, 1] and the angle is proportional to it.
         double steerAngleFor(int corner, const VehicleParams &params, const DriverInput &input)
         {
-            if (isFrontCorner(corner))
-            {
-                return input.steer * params.maxSteerAngle;
-            }
-            return 0.0;
+            return ackermannSteering(corner, params, input);
         }
 
         // Smooth sign: close to ±1 when the speed is well above 0.2 m/s, and zero at rest.

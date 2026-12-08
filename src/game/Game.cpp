@@ -28,6 +28,10 @@ namespace game
         {
             return "Bumpy straight";
         }
+        if (course == Course::LoopCircuit)
+        {
+            return "Loop circuit";
+        }
         return "Flat straight";
     }
 
@@ -40,6 +44,10 @@ namespace game
         if (course == Course::BumpyStraight)
         {
             return vehicle::Road::bumpyStraight(300.0);
+        }
+        if (course == Course::LoopCircuit)
+        {
+            return vehicle::Road::loopCircuit();
         }
         return vehicle::Road::flatStraight(800.0);
     }

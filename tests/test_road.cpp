@@ -126,5 +126,36 @@ int main() {
     report.expectTrue(ripples >= 1, "the default course has a rippled section");
     report.expectTrue(track.length() > 500.0, "the default course is longer than 500 m");
 
+    // The loop uses a half-circuit and its 180°-rotated repeat, so it closes with a continuous heading.
+    const Road loop = Road::loopCircuit();
+    const auto& loopStart = loop.points().front();
+    const auto& loopEnd = loop.points().back();
+    report.expectNear(std::hypot(loopEnd.x - loopStart.x, loopEnd.y - loopStart.y), 0.0, 0.05,
+                      "loop circuit returns to its start");
+    report.expectNear(loopEnd.heading, 2.0 * 3.14159265358979323846, 1e-9,
+                      "loop circuit finishes facing its starting direction");
+    report.expectTrue(loop.length() > 600.0, "loop circuit is over 600 m long");
+
+    int loopLeftTurns = 0;
+    int loopRightTurns = 0;
+    for (const auto& piece : loop.pieces()) {
+        if (piece.radius > 0.0 && piece.angleDegrees > 0.0) ++loopLeftTurns;
+        if (piece.radius > 0.0 && piece.angleDegrees < 0.0) ++loopRightTurns;
+    }
+    report.expectTrue(loopLeftTurns >= 4, "loop circuit has multiple left turns");
+    report.expectTrue(loopRightTurns >= 2, "loop circuit has right turns");
+
+    int loopBumps = 0;
+    int loopPotholes = 0;
+    int loopRipples = 0;
+    for (const auto& feature : loop.features()) {
+        if (feature.kind == RoadFeature::Kind::Bump) ++loopBumps;
+        if (feature.kind == RoadFeature::Kind::Pothole) ++loopPotholes;
+        if (feature.kind == RoadFeature::Kind::Ripple) ++loopRipples;
+    }
+    report.expectTrue(loopBumps >= 4, "loop circuit has several speed bumps");
+    report.expectTrue(loopPotholes >= 2, "loop circuit has potholes");
+    report.expectTrue(loopRipples >= 2, "loop circuit has rumble-strip ripples");
+
     return report.finish("test_road");
 }

@@ -10,8 +10,8 @@
 namespace game {
 
 // The courses the car can drive on.
-enum class Course { Full = 0, BumpyStraight = 1, FlatStraight = 2 };
-inline constexpr int kCourseCount = 3;
+enum class Course { Full = 0, BumpyStraight = 1, FlatStraight = 2, LoopCircuit = 3 };
+inline constexpr int kCourseCount = 4;
 
 const char* courseName(Course course);
 vehicle::Road makeCourse(Course course);

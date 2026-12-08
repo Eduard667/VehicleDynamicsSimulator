@@ -1,7 +1,7 @@
 # Vehicle Dynamics Simulator - 14 Degrees of Freedom
  Eduard Stefan
 
-A car with a rigid chassis (6 degrees of freedom), four suspension corners, a wheel on each corner that spins and moves vertically, and a tyre model with slip ratio and slip angle. You drive it with the keyboard over a course with corners, bumps, potholes, a rippled section and a hill. Six cameras let you see it from the chase position, either side, above, from the cabin, or on a free orbit.
+A car with a rigid chassis (six degrees of freedom), four suspension corners, a wheel on each corner that spins and moves vertically, and a tyre model with slip ratio and slip angle. You drive it with the keyboard on a varied full course, a closed-loop circuit, or flat and bumpy straights. The full course features corners, bumps, potholes, a rippled section and a hill. Six cameras let you see it from the chase position, either side, above, from the cabin, or on a free orbit.
 
 ## Current Vehicle Model
 
@@ -42,15 +42,17 @@ Some values are estimates rather than measured vehicle data. The tyre model does
 
 ## Build and run
 
-Requirements: CMake 3.16 or newer, a C++20 compiler, Ninja, OpenGL 3.3, and internet access on the first GUI build. GLFW 3.4 and Dear ImGui v1.91.9 are downloaded from GitHub by CMake.
+Requirements: CMake 3.16 or newer, a C++20 compiler, and Ninja. GUI builds also require OpenGL 3.3 and internet access on the first configure; CMake downloads GLFW 3.4 and Dear ImGui v1.91.9. All commands below assume the repository root is the current directory.
 
-On Windows, run these commands from a Visual Studio 2022 Developer PowerShell or Developer Command Prompt. All commands assume the repository root is the current directory.
+Each platform has the same three configurations: GUI with tests, GUI without tests, and tests-only (headless). The benchmark executable is also built in each configuration.
 
-### GUI build with tests
+### Windows
 
-This builds the graphical simulator and the headless test executables:
+Install CMake and Ninja, then run the commands from a Visual Studio 2022 Developer PowerShell or Developer Command Prompt.
 
-~~~powershell
+#### GUI build with tests
+
+```powershell
 cmake -S . -B build-gui-tests -G Ninja `
     -DCMAKE_BUILD_TYPE=Release `
     -DVDS_BUILD_GUI=ON `
@@ -58,52 +60,129 @@ cmake -S . -B build-gui-tests -G Ninja `
 cmake --build build-gui-tests
 ctest --test-dir build-gui-tests --output-on-failure
 .\build-gui-tests\vds_chassis.exe
-~~~
+```
 
-On Linux, run `./build-gui-tests/vds_chassis` instead.
+#### GUI build without tests
 
-### GUI build without tests
-
-This builds only the graphical simulator and its required libraries:
-
-~~~powershell
+```powershell
 cmake -S . -B build-gui -G Ninja `
     -DCMAKE_BUILD_TYPE=Release `
     -DVDS_BUILD_GUI=ON `
     -DVDS_BUILD_TESTS=OFF
 cmake --build build-gui
 .\build-gui\vds_chassis.exe
-~~~
+```
 
-On Linux, run `./build-gui/vds_chassis` instead.
+#### Tests-only (headless) build
 
-### Tests-only build
-
-This disables the GUI and OpenGL dependencies and builds the headless tests and MX-5 benchmark:
-
-~~~powershell
+```powershell
 cmake -S . -B build-headless -G Ninja `
     -DCMAKE_BUILD_TYPE=Release `
     -DVDS_BUILD_GUI=OFF `
     -DVDS_BUILD_TESTS=ON
 cmake --build build-headless
 ctest --test-dir build-headless --output-on-failure
-~~~
-
-Run the benchmark separately with:
-
-~~~powershell
 .\build-headless\mx5_benchmark.exe
-~~~
+```
 
-If a build directory was previously configured with different options or a different generator, delete that directory before reconfiguring it.
+### Linux
 
-Headless build (physics, road and driving logic only; no window, no download):
+Install CMake, Ninja, a C++20 compiler, and the OpenGL and GLFW platform development packages for your distribution. For Debian or Ubuntu, the following installs build tools and dependencies for GLFW's X11 and Wayland backends:
 
-    cmake -S . -B build-headless -DVDS_BUILD_GUI=OFF
-    cmake --build build-headless
-    ctest --test-dir build-headless
+```sh
+sudo apt install build-essential cmake ninja-build pkg-config \
+    libgl1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev \
+    libxcursor-dev libxi-dev libxext-dev libxfixes-dev \
+    libwayland-dev libwayland-bin libxkbcommon-dev wayland-protocols
+```
 
+#### GUI build with tests
+
+```sh
+cmake -S . -B build-gui-tests -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DVDS_BUILD_GUI=ON \
+    -DVDS_BUILD_TESTS=ON
+cmake --build build-gui-tests
+ctest --test-dir build-gui-tests --output-on-failure
+./build-gui-tests/vds_chassis
+```
+
+#### GUI build without tests
+
+```sh
+cmake -S . -B build-gui -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DVDS_BUILD_GUI=ON \
+    -DVDS_BUILD_TESTS=OFF
+cmake --build build-gui
+./build-gui/vds_chassis
+```
+
+#### Tests-only (headless) build
+
+```sh
+cmake -S . -B build-headless -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DVDS_BUILD_GUI=OFF \
+    -DVDS_BUILD_TESTS=ON
+cmake --build build-headless
+ctest --test-dir build-headless --output-on-failure
+./build-headless/mx5_benchmark
+```
+
+### macOS
+
+Install the Xcode Command Line Tools (`xcode-select --install`), CMake, and Ninja. macOS provides the required OpenGL framework.
+
+#### GUI build with tests
+
+```sh
+cmake -S . -B build-gui-tests -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DVDS_BUILD_GUI=ON \
+    -DVDS_BUILD_TESTS=ON
+cmake --build build-gui-tests
+ctest --test-dir build-gui-tests --output-on-failure
+./build-gui-tests/vds_chassis
+```
+
+#### GUI build without tests
+
+```sh
+cmake -S . -B build-gui -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DVDS_BUILD_GUI=ON \
+    -DVDS_BUILD_TESTS=OFF
+cmake --build build-gui
+./build-gui/vds_chassis
+```
+
+#### Tests-only (headless) build
+
+```sh
+cmake -S . -B build-headless -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DVDS_BUILD_GUI=OFF \
+    -DVDS_BUILD_TESTS=ON
+cmake --build build-headless
+ctest --test-dir build-headless --output-on-failure
+./build-headless/mx5_benchmark
+```
+
+If a build directory was previously configured with different options or a different generator, use a new build directory or remove the old one before reconfiguring it.
+
+
+#### Clean the project (on unix)
+
+```sh
+rm -rf -- build build-gui build-gui-tests build-headless
+```
+#### Then verify 
+```sh
+git status --short
+git diff --check
+```
 ## Controls
 
 | Key | Action |
@@ -125,7 +204,7 @@ Headless build (physics, road and driving logic only; no window, no download):
 
 ## The course
 
-The default course is about 610 m long. Starting from the line, it has a speed bump, a pothole on the left, a rippled straight, a long hill, a 90° right, a 100° left, a chicane (45° left then 45° right), three speed bumps on the long straight, and a 180° left hairpin with a pothole and a kerb-like bump. The setup menu also offers a 300 m bumpy straight and an 800 m flat straight. The minimap follows the track around the car; M shows the whole course.
+The default course is about 610 m long. Starting from the line, it has a speed bump, a pothole on the left, a rippled straight, a long hill, a 90° right, a 100° left, a chicane (45° left then 45° right), three speed bumps on the long straight, and a 180° left hairpin with a pothole and a kerb-like bump. The setup menu also offers a roughly 607 m closed loop with sweeping and tight turns, four speed bumps, rumble-strip ripples and potholes, plus a 300 m bumpy straight and an 800 m flat straight. The minimap follows the track around the car; M shows the whole course.
 
 ## The setup menu
 
@@ -157,11 +236,11 @@ Sign conventions: roll > 0 leans the car right; pitch > 0 points the nose down; 
 
 ## What is verified
 
-Headless, 99 checks in three suites:
+Headless, 107 checks in three suites:
 
 - `test_vehicle` (49): rotation and Euler-rate conversions; a car at rest stays at rest; the static front share of weight is close to lr/(lf+lr) and the body-frame pitch moment is zero; braking dives and loads the front; steering turns left and leans right; full throttle obeys Newton's second law; a rolling wheel has almost no slip, and the car slows only by rolling resistance and drag; driven rear wheels slip under throttle and the front do not; locked brakes give slip ratio −1 with the car still moving; a bump lifts the wheel that meets it; identical runs give identical results; invalid settings are rejected; a 20 s drive on the full course stays finite.
 - `test_driving` (26): the controls ramp at their rates and cancel when both keys are held; the combined-slip tyre gives the linear slopes for small slip, saturates at μ·Fz for large slip, stays inside the friction circle, and gives nothing without load or slip.
-- `test_road` (24): the centreline follows its straights and arcs; projection and the grid search are exact for points near the road; bumps and potholes are smooth, peak at their stated heights, and stay in their band; slopes match finite differences; the default course has corners, bumps, potholes and a ripple.
+- `test_road` (32): the centreline follows its straights and arcs; projection and the grid search are exact for points near the road; bumps and potholes are smooth, peak at their stated heights, and stay in their band; slopes match finite differences; the default course has corners and surface features; the loop circuit closes, has left and right turns, and includes speed bumps, potholes and ripples.
 
 Found and fixed while testing:
 - A near-standstill jump in the lateral tyre force, which made the car drift at rest. Fixed with a low-speed floor on the slip angle.
@@ -203,11 +282,7 @@ One run in the window (throttle held from rest, then steering right into the fir
 
 ## Validation against a 1993 Mazda MX-5 (NA) 1.6
 
-The car in the game is `vehicle::mazdaMx5Na1993()`. Run the comparison with the headless build:
-
-    cmake -S . -B build-headless -DVDS_BUILD_GUI=OFF
-    cmake --build build-headless
-    ./build-headless/mx5_benchmark
+The car in the game is `vehicle::mazdaMx5Na1993()`. Build the tests-only (headless) configuration using the instructions for your platform above, then run `mx5_benchmark` from that build directory (`.\build-headless\mx5_benchmark.exe` on Windows, or `./build-headless/mx5_benchmark` on Linux and macOS).
 
 ### Where each value comes from
 
