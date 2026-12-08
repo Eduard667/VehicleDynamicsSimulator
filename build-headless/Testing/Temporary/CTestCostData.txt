@@ -1,8 +1,0 @@
-test_vehicle 0 0
-test_driving 2 0
-test_road 3 0.0303795
-test_powertrain 0 0
----
-test_vehicle
-test_driving
-test_powertrain
